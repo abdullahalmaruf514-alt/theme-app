@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,8 +19,16 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
           channel: stable
+      - name: Check project files
+        run: |
+          for f in pubspec.yaml lib/main.dart; do
+            test -f "$f" || { echo "::error::$f file nai"; exit 1; }
+          done
+      - name: Create Android folder
+        run: flutter create . --platforms=android
+      - name: Add internet permission
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
@@ -28,5 +39,5 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
+          tag_name: v1.0.${{ github.run_number }}
           files: build/app/outputs/flutter-apk/*.apk
