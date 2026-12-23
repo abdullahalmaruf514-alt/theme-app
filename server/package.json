@@ -1,0 +1,6 @@
+{
+  "name": "theme-chat-server",
+  "private": true,
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "socket.io": "^4.8.1" }
+}
