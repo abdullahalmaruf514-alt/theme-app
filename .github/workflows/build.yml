@@ -1,4 +1,4 @@
-name: Build APKs
+name: Build Apps
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,24 +20,44 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Check project files
-        run: |
-          for f in pubspec.yaml lib/main.dart; do
-            test -f "$f" || { echo "::error::$f file nai"; exit 1; }
-          done
-      - name: Create Android folder
-        run: flutter create . --platforms=android
-      - name: Add internet permission
+      - run: flutter create . --platforms=android --project-name theme_app
+      - name: Internet permission
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
-          name: apks
-          path: build/app/outputs/flutter-apk/*.apk
-      - name: Create Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+          name: android-apks
+          path: build/app/outputs/flutter-apk/*-release.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create . --platforms=windows --project-name theme_app
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build windows --release
+      - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath theme-app-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: theme-app-windows.zip
+
+  release:
+    needs: [android, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/*.apk
+          files: out/*
